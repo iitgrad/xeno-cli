@@ -128,3 +128,94 @@ test("lists saved events", async () => {
   expect(result.stdout.toString()).toContain("tick 1: Nova lost 1 energy");
   expect(result.stdout.toString()).toContain("tick 1 complete");
 });
+
+test("lists organisms as JSON", async () => {
+  await runXeno(["organism", "create", "Nova", "--species", "glimmer", "--energy", "8", "--x", "2", "--y", "3"]);
+
+  const result = await runXeno(["organism", "list", "--json"]);
+
+  expect(result.exitCode).toBe(0);
+  expect(JSON.parse(result.stdout.toString())).toEqual([
+    { name: "Nova", species: "glimmer", energy: 8, x: 2, y: 3 },
+  ]);
+});
+
+test("lists organisms as JSONL", async () => {
+  await runXeno(["organism", "create", "Nova", "--species", "glimmer", "--energy", "8", "--x", "2", "--y", "3"]);
+  await runXeno(["organism", "create", "Vega", "--species", "moss", "--energy", "4", "--x", "1", "--y", "0"]);
+
+  const result = await runXeno(["organism", "list", "--jsonl"]);
+
+  expect(result.exitCode).toBe(0);
+  expect(
+    result.stdout
+      .toString()
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line)),
+  ).toEqual([
+    { name: "Nova", species: "glimmer", energy: 8, x: 2, y: 3 },
+    { name: "Vega", species: "moss", energy: 4, x: 1, y: 0 },
+  ]);
+});
+
+test("shows one organism as JSON", async () => {
+  await runXeno(["organism", "create", "Nova", "--species", "glimmer", "--energy", "8", "--x", "2", "--y", "3"]);
+
+  const result = await runXeno(["organism", "show", "Nova", "--json"]);
+
+  expect(result.exitCode).toBe(0);
+  expect(JSON.parse(result.stdout.toString())).toEqual({ name: "Nova", species: "glimmer", energy: 8, x: 2, y: 3 });
+});
+
+test("shows world status as JSON", async () => {
+  await runXeno(["world", "create", "Alpha", "--width", "5", "--height", "5"]);
+
+  const result = await runXeno(["world", "status", "--json"]);
+
+  expect(result.exitCode).toBe(0);
+  expect(JSON.parse(result.stdout.toString())).toEqual({ name: "Alpha", width: 5, height: 5, ticks: 0 });
+});
+
+test("lists resources as JSONL", async () => {
+  await runXeno(["resource", "create", "water-1", "--type", "water", "--x", "2", "--y", "3", "--amount", "2"]);
+
+  const result = await runXeno(["resource", "list", "--jsonl"]);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout.toString().trim().split("\n").map((line) => JSON.parse(line))).toEqual([
+    { name: "water-1", type: "water", x: 2, y: 3, amount: 2 },
+  ]);
+});
+
+test("lists saved events as JSON", async () => {
+  await runXeno(["world", "create", "Alpha", "--width", "5", "--height", "5"]);
+  await runXeno(["organism", "create", "Nova", "--species", "glimmer", "--energy", "8", "--x", "2", "--y", "3"]);
+  await runXeno(["tick"]);
+
+  const result = await runXeno(["events", "--json"]);
+
+  expect(result.exitCode).toBe(0);
+  expect(JSON.parse(result.stdout.toString())).toEqual(["tick 1: Nova lost 1 energy", "tick 1 complete"]);
+});
+
+test("lists saved events as JSONL strings", async () => {
+  await runXeno(["world", "create", "Alpha", "--width", "5", "--height", "5"]);
+  await runXeno(["organism", "create", "Nova", "--species", "glimmer", "--energy", "8", "--x", "2", "--y", "3"]);
+  await runXeno(["tick"]);
+
+  const result = await runXeno(["events", "--jsonl"]);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout.toString().trim().split("\n").map((line) => JSON.parse(line))).toEqual([
+    "tick 1: Nova lost 1 energy",
+    "tick 1 complete",
+  ]);
+});
+
+test("rejects using JSON and JSONL together", async () => {
+  const result = await runXeno(["organism", "list", "--json", "--jsonl"]);
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr.toString()).toContain("Choose either --json or --jsonl, not both.");
+});
